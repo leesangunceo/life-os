@@ -1,3 +1,4 @@
+import { workday, streak } from "./calendar";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
@@ -378,12 +379,12 @@ function Today({ m }: { m: number }) {
     if (m === 1)
       document.querySelector(".live")?.scrollIntoView({ block: "center" });
   }, [m]);
-  const trend = (n: number) =>
-    Object.entries(s.days)
-      .filter(
-        ([k, x]) => k <= shift(day, -n) && k > shift(day, -n - 7) && x.recorded,
-      )
-      .map(([k, x]) => score(x, k).value);
+  const recent: number[] = [];
+  for (let k = day; k >= s.first && recent.length < 14; k = shift(k, -1)) {
+    if (!workday(k)) continue;
+    if (!s.days[k]?.recorded) break;
+    recent.push(score(s.days[k], k).value);
+  }
   return (
     <>
       <h1>{["Good morning.", "Stay focused.", "Finish strong."][m]}</h1>
@@ -543,8 +544,11 @@ function Today({ m }: { m: number }) {
             .map((r) => (
               <p key={r.id}>{r.title} · 미완료</p>
             ))}
-          {trend(0).length === 7 && trend(7).length === 7 && (
-            <p>최근 7일 평균 변화 {avg(trend(0)) - avg(trend(7))}%p</p>
+          {recent.length === 14 && (
+            <p>
+              최근 7근무일 평균 변화{" "}
+              {avg(recent.slice(0, 7)) - avg(recent.slice(7))}%p
+            </p>
           )}
         </section>
       )}
@@ -582,7 +586,7 @@ function report(i: number, n: number) {
   const { start, end } = period(i, n);
   const days = Object.keys(s.days)
     .sort()
-    .filter((k) => k >= start && k <= end && s.days[k].recorded)
+    .filter((k) => k >= start && k <= end && workday(k) && s.days[k].recorded)
     .map((k) => ({ k, d: s.days[k], ...score(s.days[k], k) }));
   const tasks = days.flatMap((x) => x.d.tasks);
   const total = tasks.length
@@ -599,21 +603,16 @@ function report(i: number, n: number) {
       }))
       .sort((a, b) => b.v - a.v);
   }
-  let best = 0,
-    run = 0,
-    last = "";
-  for (const x of days) {
-    if (!x.hit && x.k === today) continue;
-    run = x.hit ? (last && shift(last, 1) === x.k ? run + 1 : 1) : 0;
-    best = Math.max(best, run);
-    last = x.k;
-  }
-  if (!last || last < (end === today ? shift(end, -1) : end)) run = 0;
   const dates = Array.from(
     {
       length: Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1,
     },
     (_, j) => shift(start, j),
+  ).filter(workday);
+  const { best, run } = streak(
+    dates,
+    new Map(days.map((x) => [x.k, x.hit])),
+    today,
   );
   return {
     start,
@@ -656,11 +655,11 @@ function Stats() {
     "완료 루틴": days.reduce((v, x) => v + x.count, 0),
     "핵심 업무": percent(total),
     "기록 일수": days.length + "/" + dates.length,
-    기록률: pct(days.length, dates.length) + "%",
+    기록률: dates.length ? pct(days.length, dates.length) + "%" : "—",
   };
   const goals = s.goals.filter((g) => g.start <= end && g.end >= start);
   const text = [
-    start + " ~ " + end,
+    start + " ~ " + end + " (주말·한국 공휴일 제외)",
     ...Object.entries(metrics).map((x) => x.join(" ")),
     ...days.map(
       (x) =>
@@ -693,6 +692,8 @@ function Stats() {
   return (
     <>
       <h1>Stats</h1>
+      <small>주말·한국 공휴일 제외 · 연속 기록은 선택 기간 기준</small>
+      {!dates.length && <p>집계할 평일이 없습니다.</p>}
       <div className="switch">
         {["일간", "주간", "월간", "연간"].map((x, j) => (
           <button
@@ -804,11 +805,12 @@ function Stats() {
                 return (
                   <i
                     key={k}
-                    title={k + " " + percent(v ?? null)}
+                    title={k + " " + (workday(k) ? percent(v ?? null) : "제외")}
                     style={{
                       gridRow: j ? undefined : weekday(start) + 1,
-                      background:
-                        v === undefined
+                      background: !workday(k)
+                        ? "transparent"
+                        : v === undefined
                           ? "var(--line)"
                           : !v
                             ? "#ff453a"

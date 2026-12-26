@@ -54,3 +54,30 @@ it("tasks", () => {
   d.tasks.pop();
   expect(done(d, r)).toBe(false);
 });
+import { workday, streak } from "./calendar";
+it("2027 Korean work calendar", () => {
+  const dates = Array.from({ length: 365 }, (_, i) => shift("2027-01-01", i));
+  expect(dates.filter(workday)).toHaveLength(365 - 119);
+  for (const d of [
+    "02-09",
+    "05-03",
+    "05-13",
+    "07-19",
+    "08-16",
+    "09-14",
+    "09-15",
+    "09-16",
+    "10-04",
+    "10-11",
+    "12-27",
+  ])
+    expect(workday("2027-" + d)).toBe(false);
+  expect(workday("2027-06-07")).toBe(true);
+});
+it("ignore weekend and holiday entries but break for missing weekdays", () => {
+  const dates = Array.from({ length: 7 }, (_, i) => shift("2027-02-05", i));
+  const hits = new Map([0, 1, 4, 5].map((i) => [dates[i], i !== 1] as const));
+  expect(streak(dates, hits, dates[6])).toEqual({ best: 2, run: 2 });
+  expect(streak(dates, hits, shift(dates[6], 1))).toEqual({ best: 2, run: 0 });
+  expect(streak(dates.slice(0, 5), hits, dates[4]).run).toBe(1);
+});
