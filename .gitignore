@@ -1,0 +1,10 @@
+node_modules
+dist
+private/
+*.json
+!package.json
+!tsconfig.json
+*.csv
+.DS_Store
+smoke.mjs
+.github/workflows/pages.yml
