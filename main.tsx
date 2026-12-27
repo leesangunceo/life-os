@@ -1,3 +1,4 @@
+import { reminders } from "./reminders";
 import { workday, streak } from "./calendar";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -1496,43 +1497,37 @@ function Settings() {
         )}
       </details>
       <details>
-        <summary>설치 및 알림 · v1.0</summary>
+        <summary>설치 및 알림 · v1.1</summary>
+        <p>Safari 공유 → 홈 화면에 추가</p>
+        <h2>일정 시작 알림</h2>
         <p>
-          Safari 공유 → 홈 화면에 추가. 종료 중 알림은 아이폰 미리 알림에서 기상
-          07시, 하루 결산 22시를 각각 매일 반복으로 등록하세요.
+          오전 루틴과 하루 시간표를 캘린더로 내보냅니다. 같은 시각은 한 번만
+          알리고 평가 항목은 제외합니다. 일정 이름이 파일과 잠금 화면에 표시될
+          수 있습니다.
         </p>
-        <button
-          onClick={() => {
-            const stamp =
-              new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-            download(
-              "life.ics",
-              [
-                "BEGIN:VCALENDAR",
-                "VERSION:2.0",
-                "PRODID:-//Life OS//KO",
-                ...["070000", "220000"].flatMap((t, i) => [
-                  "BEGIN:VEVENT",
-                  "UID:" + i + "@life.local",
-                  "DTSTAMP:" + stamp,
-                  "DTSTART:" + today.replaceAll("-", "") + "T" + t,
-                  "SUMMARY:" + (i ? "하루 결산" : "기상"),
-                  "RRULE:FREQ=DAILY",
-                  "BEGIN:VALARM",
-                  "TRIGGER:PT0S",
-                  "ACTION:DISPLAY",
-                  "DESCRIPTION:LIFE OS",
-                  "END:VALARM",
-                  "END:VEVENT",
-                ]),
-                "END:VCALENDAR",
-                "",
-              ].join("\r\n"),
-            );
-          }}
-        >
-          알림 일정 .ics
-        </button>
+        {[true, false].map((only) => (
+          <button
+            key={String(only)}
+            onClick={() => {
+              try {
+                download(
+                  "life.ics",
+                  reminders(s.plan.rows, today, s.zone, only),
+                );
+              } catch (e) {
+                alert(String(e));
+              }
+            }}
+          >
+            {only ? "평일만 · 공휴일 제외" : "모든 반복 요일"} (.ics)
+          </button>
+        ))}
+        <p>
+          아이폰 캘린더에 LIFE OS 전용 캘린더를 만들고 파일을 가져온 뒤 첫
+          일정의 알림이 ‘이벤트 시작 시간’인지 확인하세요. 시간표를 바꾸면 기존
+          전용 캘린더를 지우고 다시 가져오세요. 공휴일 예외는 2035년까지
+          적용됩니다.
+        </p>
       </details>
     </>
   );

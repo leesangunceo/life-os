@@ -81,3 +81,11 @@ it("ignore weekend and holiday entries but break for missing weekdays", () => {
   expect(streak(dates, hits, shift(dates[6], 1))).toEqual({ best: 2, run: 0 });
   expect(streak(dates.slice(0, 5), hits, dates[4]).run).toBe(1);
 });
+import { reminders } from "./reminders";
+it("calendar merges alerts and excludes holiday exceptions", () => {
+  const data = reminders(defaults.rows, "2027-01-01", "Asia/Seoul", true);
+  expect(data.match(/BEGIN:VALARM/g)).toHaveLength(5);
+  expect(data).toContain("EXDATE;TZID=Asia/Seoul:20270209T");
+  expect(data).toContain("TRIGGER:PT0S");
+  expect(data).not.toContain("20270102T");
+});
